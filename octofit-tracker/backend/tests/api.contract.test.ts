@@ -40,6 +40,11 @@ describe('OctoFit API contract', () => {
       expect(response.status).toBeGreaterThanOrEqual(400);
       expect(response.status).toBeLessThan(500);
     }
+    for (const minutes of [0, -1, Number.NaN]) {
+      const response = await request(app).post('/api/activities').send({ userId: user._id.toString(), teamId: team._id.toString(), type: 'run', minutes });
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.status).toBeLessThan(500);
+    }
     expect(await Activity.countDocuments()).toBe(0);
     const created = await request(app).post('/api/activities').send({ userId: user._id.toString(), teamId: team._id.toString(), type: 'run', minutes: 30 });
     expect(created.status).toBe(201);
@@ -47,7 +52,7 @@ describe('OctoFit API contract', () => {
     expect(listed.body.activities).toHaveLength(1);
     for (const activity of [created.body.activity, listed.body.activities[0]]) {
       expect(activity).toMatchObject({ user: user._id.toString(), team: team._id.toString(), type: 'run', minutes: 30 });
-      expect(activity.points).toBeGreaterThan(0);
+      expect(activity.points).toBe(30);
       expect(Number.isNaN(Date.parse(activity.occurredAt))).toBe(false);
     }
   });
@@ -55,6 +60,14 @@ describe('OctoFit API contract', () => {
     const member = await User.create({ name: 'Mona', email: 'mona@example.com', fitnessGoal: 'endurance' });
     const invalid = await request(app).post('/api/teams').send({ mascot: 'Mona' });
     expect(invalid.status).toBe(400);
+    const blank = await request(app).post('/api/teams').send({ name: ' ', mascot: 'Mona' });
+    expect(blank.status).toBe(400);
+    const malformedMember = await request(app).post('/api/teams').send({ name: 'Malformed', mascot: 'Mona', members: ['not-an-id'] });
+    expect(malformedMember.status).toBeGreaterThanOrEqual(400);
+    expect(malformedMember.status).toBeLessThan(500);
+    const missingMember = await request(app).post('/api/teams').send({ name: 'Missing', mascot: 'Mona', members: [new mongoose.Types.ObjectId().toString()] });
+    expect(missingMember.status).toBeGreaterThanOrEqual(400);
+    expect(missingMember.status).toBeLessThan(500);
     const created = await request(app).post('/api/teams').send({ name: 'Octocats', mascot: 'Mona', members: [member._id.toString()] });
     expect(created.status).toBe(201);
     expect(created.body.team).toMatchObject({ name: 'Octocats', mascot: 'Mona' });
@@ -81,10 +94,10 @@ describe('OctoFit API contract', () => {
   it('suggests workouts that match each user activity pattern', async () => {
     const mona = await createUserAndTeam('Mona', 'mona@example.com', 'Mona', 'Octocats');
     const hubot = await createUserAndTeam('Hubot', 'hubot@example.com', 'Hubot', 'Robocats');
+    await User.updateOne({ _id: mona.user._id }, { $set: { fitnessGoal: 'strength' } });
     await User.updateOne({ _id: hubot.user._id }, { $set: { fitnessGoal: 'strength' } });
     await Activity.create([
       { user: mona.user._id, team: mona.team._id, type: 'run', minutes: 40, points: 40, occurredAt: new Date() },
-      { user: hubot.user._id, team: hubot.team._id, type: 'strength', minutes: 20, points: 20, occurredAt: new Date() },
     ]);
     await Workout.create([
       { title: 'Intervals', focus: 'endurance', minutes: 30, difficulty: 'moderate' },

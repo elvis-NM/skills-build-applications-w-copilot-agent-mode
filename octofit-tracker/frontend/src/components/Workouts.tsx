@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getJson } from '../api/client.js';
 import { CapabilityCard } from './CapabilityCard.js';
 
-type Suggestion = { title: string; reason: string };
+type Suggestion = { title: string; focus: string; reason: string };
 
 export default function Workouts() {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -18,7 +18,7 @@ export default function Workouts() {
   }, []);
   return (
     <CapabilityCard title="Workout suggestions" description="Recommend workouts from activity patterns." loading={loading} error={error} empty={suggestions.length === 0} emptyText="No workout suggestions yet.">
-      <ul>{suggestions.map((suggestion, index) => <li key={`${suggestion.title}-${index}`}><strong>{suggestion.title}</strong> — {suggestion.reason}</li>)}</ul>
+      <ul>{suggestions.map((suggestion, index) => <li key={`${suggestion.title}-${index}`}><strong>{suggestion.title}</strong> — {suggestion.focus} — {suggestion.reason}</li>)}</ul>
     </CapabilityCard>
   );
 }

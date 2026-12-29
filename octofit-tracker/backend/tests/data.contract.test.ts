@@ -11,6 +11,10 @@ describe('OctoFit data contract', () => {
     expect(error?.errors.name).toBeDefined();
     expect(error?.errors.email).toBeDefined();
     expect(error?.errors.fitnessGoal).toBeDefined();
+    const blank = new User({ name: ' ', email: ' ', fitnessGoal: ' ' });
+    expect(blank.validateSync()?.errors.name).toBeDefined();
+    expect(blank.validateSync()?.errors.email).toBeDefined();
+    expect(blank.validateSync()?.errors.fitnessGoal).toBeDefined();
   });
   it('requires teams to have a name, mascot, and members array', () => {
     const team = new Team({ name: 'Octocats', mascot: 'Mona', members: [] });
@@ -24,6 +28,9 @@ describe('OctoFit data contract', () => {
     const missing = new Team({}).validateSync();
     expect(missing?.errors.name).toBeDefined();
     expect(missing?.errors.mascot).toBeDefined();
+    const blank = new Team({ name: ' ', mascot: ' ' }).validateSync();
+    expect(blank?.errors.name).toBeDefined();
+    expect(blank?.errors.mascot).toBeDefined();
   });
   it('requires activities to connect users, teams, types, minutes, points, and dates', () => {
     const activity = new Activity({});

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getJson } from '../api/client.js';
 import { CapabilityCard } from './CapabilityCard.js';
 
-type Activity = { type: string; minutes: number; points: number };
+type Activity = { user: string; team: string; type: string; minutes: number; points: number; occurredAt: string };
 
 export default function Activities() {
   const [activities, setActivities] = useState<Activity[]>([]);
@@ -18,7 +18,7 @@ export default function Activities() {
   }, []);
   return (
     <CapabilityCard title="Activities" description="Track student activity minutes and points." loading={loading} error={error} empty={activities.length === 0} emptyText="No activities yet.">
-      <ul>{activities.map((activity, index) => <li key={`${activity.type}-${index}`}>{activity.type} — {activity.minutes} minutes ({activity.points} points)</li>)}</ul>
+      <ul>{activities.map((activity, index) => <li key={`${activity.type}-${index}`}>{activity.user} — {activity.team} — {activity.type} — {activity.minutes} minutes ({activity.points} points) — {activity.occurredAt}</li>)}</ul>
     </CapabilityCard>
   );
 }

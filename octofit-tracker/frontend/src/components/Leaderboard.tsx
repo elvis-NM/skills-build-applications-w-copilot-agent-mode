@@ -18,7 +18,7 @@ export default function Leaderboard() {
   }, []);
   return (
     <CapabilityCard title="Leaderboard" description="Compare team point totals." loading={loading} error={error} empty={entries.length === 0} emptyText="No leaderboard scores yet.">
-      <ol>{entries.map((entry) => <li key={entry.rank}>{entry.teamName} — {entry.totalPoints} points</li>)}</ol>
+      <ol>{entries.map((entry) => <li key={entry.rank}>{entry.rank} — {entry.teamName} — {entry.totalPoints} points</li>)}</ol>
     </CapabilityCard>
   );
 }

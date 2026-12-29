@@ -40,23 +40,33 @@ Record your plan here before editing code.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
+This matrix maps the five implementation tiers to exact observable behavior, the contract suite that owns it, and the failure meaning. A test failure is fixed at the lowest tier that owns the behavior before dependent tiers are rerun.
 
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-  - A failure in user/team/activity/workout validation means a schema requirement or default does not match the contract.
-  - A failure in the seed test means representative fixtures, linked user/team records, preservation of unrelated records, or idempotent reruns do not match the contract.
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-  - A failure in activity tests means input validation, reference checks, point/date computation, creation, or listing is incomplete.
-  - A failure in team tests means name validation, member handling, creation, or listing is incomplete.
-  - A failure in leaderboard tests means aggregation, team naming, point totals, sorting, or ranks are incomplete.
-  - A failure in workout tests means user lookup, focus matching, reason generation, or unknown-email `4xx` behavior is incomplete.
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-  - A failure in activity/team/leaderboard/workout rendering means a route component does not use the shared API client and render the contract fields.
-  - A failure in loading, empty, or alert assertions means the route component lacks the required accessible state.
-  - A failure in the workout request assertion means the component does not request the seeded `mona@example.com` user.
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-  - A failure means TypeScript cannot type-check the backend after schema, service, route, or seed changes.
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
-  - A failure means TypeScript or the Vite production build cannot compile the frontend after component/API-client changes.
+| Implementation tier | Exact behavior under test | Contract suite / command | Failure meaning |
+| --- | --- | --- | --- |
+| 1 — Foundation | MongoDB stays on `27017`, Express stays on `8000`, Vite stays on `5173`; browser API calls remain relative `/api` with the Vite proxy and optional `VITE_API_BASE_URL`; no authentication is introduced; presentation, logic, and data responsibilities remain separated. | No dedicated contract test in the three existing suites. Verify by inspection plus backend/frontend builds. | A port, proxy, auth, or responsibility-boundary regression is outside the existing automated contract suites; report it as a gap and fix it before verification. |
+| 2 — Data | User name/email/fitness goal are required and nonblank; team name/mascot are required and nonblank with `members` defaulting to `[]`; activity requires user/team/type/minutes/points/occurredAt; workout requires focus/minutes/difficulty; seed creates representative linked fixtures for all capabilities, preserves unrelated records, reconciles the demo user's previous team, and reruns idempotently. | `npm run test:data --prefix octofit-tracker/backend` (`backend/tests/data.contract.test.ts`) | Schema requirements/defaults, fixture linkage, preservation, reconciliation, or idempotent seed behavior does not match the contract. |
+| 3 — API | Activity POST validates ObjectIds, positive finite minutes, existing user/team references, and nonblank type; valid POST computes one point per minute and an occurredAt date, stores references/type/minutes/points/date, and GET lists it. Team POST rejects missing/blank name and malformed/nonexisting members, accepts existing member IDs, preserves name/mascot, and GET lists it. Leaderboard aggregates activity points by team, joins team name, sums, sorts descending, and assigns 1-based ranks. Workout GET exact-email lookup returns 404 for unknown users; recent activity focus takes precedence over a differing goal, no-activity users use goal, first suggestion has matching focus/reason. | `npm run test:api --prefix octofit-tracker/backend` (`backend/tests/api.contract.test.ts`) | Input validation, reference checks, computed values, creation/listing, aggregation/ranking, lookup, focus/reason, or deliberate 4xx behavior is incomplete. |
+| 4 — Presentation | `/activities`, `/teams`, `/leaderboard`, and `/workouts` use shared `getJson` requests and render returned contract fields; activity renders user/team/type/minutes/points/occurredAt, team renders name/mascot/member count, leaderboard renders rank/team name/points, workout renders title/focus/reason. Every route renders accessible loading status, meaningful empty state, and accessible alert on failure. `/workouts` requests seeded `mona@example.com`. | `npm test --prefix octofit-tracker/frontend` (`frontend/tests/app.contract.test.tsx`) | A route does not request/render contract fields, lacks accessible loading/empty/error state, or requests the wrong workout user. |
+| 5 — Verification | Data contract passes first, API contract passes second, frontend contract passes third; backend build type-checks; frontend build type-checks and produces Vite production assets. | Commands below in the execution record. | A suite/build failure identifies the owning tier; fix that tier and rerun dependent suites/builds. |
 
-Run the data contract first, then the API contract, then the frontend contract. Run both builds after their corresponding test suites pass. A test failure should be fixed at the lowest tier that owns the behavior before moving to dependent tiers.
+### Execution record — 2026-12-29 UTC
+
+| Order | Command | Result | Count / evidence |
+| --- | --- | --- | --- |
+| 1 | `npm run test:data --prefix octofit-tracker/backend -- --reporter=dot` | PASS | 1 file, 5 tests |
+| 2 | `npm run test:api --prefix octofit-tracker/backend -- --reporter=dot` | PASS | 1 file, 4 tests |
+| 3 | `npm test --prefix octofit-tracker/frontend -- --reporter=dot` | PASS | 1 file, 15 tests |
+| 4 | `npm run build --prefix octofit-tracker/backend` | PASS | TypeScript `tsc --noEmit` completed |
+| 5 | `npm run build --prefix octofit-tracker/frontend` | PASS | TypeScript completed; Vite built 30 modules and production assets |
+
+The strengthened contract assertions added focused missing coverage without increasing test counts:
+
+- Data: blank user identity/goals and blank team name/mascot now fail schema validation.
+- API: zero/negative/NaN minutes, blank team name, malformed/nonexisting members, exact one-point-per-minute computation, recent activity precedence over a differing goal, and no-activity goal fallback.
+- Frontend: success assertions now verify activity user/team/date, team mascot/member count, leaderboard rank, and workout focus/reason; components render those fields.
+
+### Gaps
+
+- Tier 1 ports/proxy/no-auth/separation have no automated test in the existing three contract suites; they remain inspection/build concerns.
+- The frontend contract verifies API fetch behavior through the global `fetch` mock but does not statically prove every route imports `getJson`; source inspection confirms that all four routes use it.
